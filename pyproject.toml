@@ -24,6 +24,7 @@ idf-deep = "idf_crowding.models.deep:main"
 idf-forecast = "idf_crowding.models.forecast:main"
 idf-busy = "idf_crowding.models.busy:main"
 idf-score = "idf_crowding.score.build:main"
+idf-works = "idf_crowding.features.works:main"
 
 [dependency-groups]
 dev = [

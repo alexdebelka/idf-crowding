@@ -1,4 +1,4 @@
-.PHONY: setup test lint format check poll status compact backup ingest ingest-plan clean features backtest deep-export deep-export-warmup deep-score score forecast-lgbm forecast-export forecast-combine flipper busy
+.PHONY: setup test lint format check poll status compact backup ingest ingest-plan clean features backtest deep-export deep-export-warmup deep-score score forecast-lgbm forecast-export forecast-combine flipper busy works
 
 setup:
 	uv sync
@@ -51,6 +51,11 @@ backtest:
 # v0: typical-week Crowding score -> data/processed/typical_week.parquet + app/public/data/*.json
 score:
 	uv run idf-score build
+
+# Announced planned works per Place x day from the latest logged disruption snapshot
+# (data/live/disruptions, synced from the logger host), see docs/data-quality.md "Planned works"
+works:
+	uv run idf-works build $(if $(DAY),--day $(DAY),)
 
 # Flipper Zero: one file with every Place's date forecasts (after `make score`), see flipper/README.md
 flipper:

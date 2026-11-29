@@ -155,3 +155,7 @@ busy = 100
 [ingest.idfm.history_datasets]
 histo-validations-reseau-ferre = "reseau_ferre"
 
+
+[works]
+# Announced planned works (`idf-works build`, docs/data-quality.md "Planned works").
+service_hours = [6, 22]   # window that decides station_closed / lines_closed / partial_hours

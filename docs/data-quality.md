@@ -386,3 +386,29 @@ target's base rate of 33 % makes that reference weak).
 Decision: P(busy day) stays out of the production forecast and the app. The code is kept to
 re-run when more origins are available (`make busy`; ~5 min).
 
+
+## Planned works (`idf-works build`, `make works` → `data/processed/works/`)
+Announced works per Place × operating day, from one snapshot of the PRIM "Messages Info Trafic – requête globale" log (source #12, Licence Mobilités). Display only: no model uses it (no outcomes before the 2026 Q4 validations). Code: `features/works.py`; tests: `tests/test_works.py`.
+
+Checked on two logged snapshots (2026-10-24 22:54 UTC, 2026-11-11 16:44 UTC):
+- **Time zone.** `applicationPeriods` are Paris local time: "Période : de 11h40 à 12h30" ↔ `114000–123000` (Ligne N, 12 Nov); `lastUpdate` values are later than the snapshot time read as UTC.
+- **Stop ids.** Metro / tram `stop_point:IDFM:<n>` = ArR id (`arrets`), RER / train ones = ZdA id (`zones-d-arrets`); section ends `stop_area:IDFM:<n>` = ZdC id. Names matched for 41 / 41 ArR, 386 / 386 ZdA, 800 / 800 ZdC. Known cases: Saint-Michel (M4) → ZdC 73620 Saint-Michel Notre-Dame; Mairie de Saint-Ouen (M13) → 72168; République (M8) → 71311. Line ids `line:IDFM:C…` = the Place files' `lines[].id`.
+- **Placeholders.** RATP announces works weeks ahead with a 1-second period (`begin = end − 1 s`) whose real extent is only in the message ("Du 26 novembre au 29 novembre inclus…", "Le 13 décembre jusqu'à 12:00…"). A few days before, it is replaced by a **new disruption id** with the full period (M13 on 15 Nov: 1 s on 24 Oct, 04:45–12:00 on 11 Nov). So placeholders are not noise and cover the next 1–4 weeks.
+
+Rules:
+1. Lines: only those serving a published Place (place.v2 `lines[].id`; metro, RER, Transilien, tram). Cause `TRAVAUX` only. Severity is **not** used: 121 of 160 rail works in the 11 Nov snapshot are `PERTURBEE` with "Arrêt(s) non desservi(s)".
+2. Closure wording (title, short message or message): "non desservi", "ne sera / n'est (plus) pas desservi", "trafic / circulation … interrompu(e)", "aucun train ne circulera". Anything else is excluded as `not_a_closure` (11 Nov: 6, all reduced service or timetable changes: "allégé", "un train sur deux", "horaires modifiés").
+3. Any text mentioning "contrôle" is excluded (`inspection`; Savary law). None so far.
+4. Targets: stop points → ZdC → Place (via `station_ids` and `stop_areas`, so aliased ZdC such as Châtelet – Les Halles 474151 count); the id space follows the line's mode (ArR for Metro / Tramway, ZdA for RapidTransit / LocalTrain). The Place must serve the line. A line object without stop points or sections = the whole line. Sections without stop points are excluded (`section_only`): expanding them needs the line's stop order (GTFS, source #5, not ingested). 11 Nov: 61 section-only rail works, 24 of them during service hours (e.g. Métro 12 on 14–16 Nov, RER D Paris Nord ↔ Gare de Lyon 14–15 Nov, many Transilien weekends). Stop points that are not Places (Transilien-only stations) are `no_place`.
+5. Periods are used as given, except placeholders: days = the placeholders' own days; a single placeholder is extended by "Du D mois au D mois inclus" when its first day is the placeholder's day; hours run from the placeholder's time (04:45 = start of service, 22:00 = "à partir de 22:00") to "jusqu'à HH:MM" if present, else to the end of the operating day. `extent` = `text` when the message names the placeholder's day, else `placeholder` (day only, hours assumed).
+6. Operating day 04:00 → 04:00 (as in the app). The early-morning tail of a period that began on an earlier operating day is dropped when it ends before 06:00 (RATP periods end at 04:30). Days before the snapshot's operating day are dropped.
+7. Kind per Place × day, against the service window 06:00–22:00 (`[works] service_hours`), per line on the union of its periods: `station_closed` = every line of the Place not served for the whole window; `lines_closed` = some lines; `partial_hours` = some line not served for part of the window; `night_only` = only outside it. Tram lines count as lines of the Place (whether tram validations reach station counts is not checked).
+8. `period_check` (review flag, not a correction): a continuous period > 36 h whose text names daily hours ("de 22h00", "en soirée", "fin de service"). Known case: T13 "Travaux d'entretien des voies en gare de Garches" = one period 16 Nov 11:00 → 29 Nov 12:30 while the text says evenings only on weekdays, so 17–28 Nov come out as full-day closures of T13.
+
+First runs (lines kept / Place-days / Places; kinds station / lines / partial / night):
+| snapshot | kept | rows | Places | station_closed | lines_closed | partial_hours | night_only |
+|---|---|---|---|---|---|---|---|
+| 2026-10-24 22:54 UTC | 98 | 5 798 | 245 | 75 | 627 | 643 | 4 453 |
+| 2026-11-11 16:44 UTC | 88 | 4 785 | 226 | 39 | 299 | 495 | 3 952 |
+
+Most rail works are evening / night (Transilien and RER from 21:30–22:30). Station closures in the 11 Nov snapshot: Métro 6 whole line on 22 Nov (17 M6-only Places; placeholder, text gives no end time so the whole day is assumed), Métro 7B (9–13 Nov, 13 Dec), RER C Dourdan (21 Nov, 5 Dec).
